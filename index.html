@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SafarEasy</title>
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#132a2e;--mut:#52686c;--teal:#0b6e75;--sun:#ffc928;--line:#d5e0de}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center}h1{margin:0;color:var(--teal)}h2{font-size:1.15rem;margin:0 0 8px}
+label{display:block;font-weight:600;margin-top:12px}
+input{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 14px;background:var(--teal);color:#fff;text-decoration:none;text-align:center;cursor:pointer}
+.full{width:100%;margin-top:16px}
+.ghost{background:transparent;color:var(--teal);border:2px solid var(--teal);padding:6px 12px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+summary{font-weight:700;cursor:pointer}
+.stone{border-top:22px solid var(--sun);border-radius:60px 60px 12px 12px;text-align:center}
+.stone b{font-size:2rem;display:block}
+p{margin:6px 0}.mut{color:var(--mut);font-size:.9rem}.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.links a{flex:1;padding:8px}
+:focus-visible{outline:3px solid var(--sun)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>SafarEasy</h1><button class="ghost" id="lang">हिन्दी</button></header>
+<form id="f">
+<label><span data-t="from"></span><input name="from" required></label>
+<label><span data-t="to"></span><input name="to"></label>
+<label><span data-t="date"></span><input name="date" type="date"></label>
+<div class="row">
+<label><span data-t="days"></span><input name="days" type="number" min="1" max="14" value="3" required></label>
+<label><span data-t="people"></span><input name="people" type="number" min="1" max="20" value="1" required></label>
+</div>
+<label><span data-t="budget"></span><input name="budget" type="number" min="500" max="500000" placeholder="5000" required></label>
+<button class="full" id="go" data-t="go"></button>
+</form>
+<p id="msg" role="status"></p>
+<div id="out"></div>
+</main>
+<script>
+const T={en:{from:'Starting from',to:'Going to (leave empty for ideas)',date:'Travel date',days:'Days',people:'People',budget:'Budget per person (₹)',go:'Plan my trip',wait:'Making your plan…',limit:'Free limit reached. Wait a minute and try again. If it still fails, try tomorrow.',err:'Could not make the plan. Check your internet and tap the button again.',per:'Estimated per person',ok:'Within your budget',over:'Over your budget by',travel:'How to reach',days_h:'Day by day',steps:'First time? Follow these',save:'Save money',safety:'Stay safe (emergency: 112)',note:'AI estimates. Check prices and timings before you pay.',plan:'Plan this',share:'Share on WhatsApp',hotel:'Hotels',map:'Route',train:'Trains',bus:'Buses',hr:'hours',food:'Food',stay:'Stay',local:'Local travel',tickets:'Tickets',tr:'Travel'},
+hi:{from:'कहाँ से',to:'कहाँ जाना है (सुझाव के लिए खाली छोड़ें)',date:'यात्रा की तारीख',days:'दिन',people:'लोग',budget:'प्रति व्यक्ति बजट (₹)',go:'मेरी यात्रा बनाएँ',wait:'आपकी योजना बन रही है…',limit:'मुफ़्त सीमा पूरी हो गई। एक मिनट बाद फिर कोशिश करें, नहीं तो कल।',err:'योजना नहीं बन पाई। इंटरनेट जाँचें और बटन फिर दबाएँ।',per:'अनुमानित खर्च प्रति व्यक्ति',ok:'आपके बजट में',over:'बजट से ज़्यादा',travel:'कैसे पहुँचें',days_h:'हर दिन की योजना',steps:'पहली बार? ये कदम अपनाएँ',save:'पैसे बचाएँ',safety:'सुरक्षित रहें (आपातकाल: 112)',note:'ये AI के अनुमान हैं। पैसे देने से पहले दाम और समय जाँचें।',plan:'इसकी योजना बनाएँ',share:'WhatsApp पर भेजें',hotel:'होटल',map:'रास्ता',train:'ट्रेन',bus:'बस',hr:'घंटे',food:'खाना',stay:'ठहरना',local:'स्थानीय यात्रा',tickets:'टिकट',tr:'आना-जाना'}};
+const $=s=>document.querySelector(s),f=$('#f');
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},put=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let lang=get('lang')||'en',last=null;
+try{last=JSON.parse(get('last'))}catch(e){}
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>'₹'+Math.round(Number(n)||0).toLocaleString('en-IN');
+const list=a=>'<ol>'+(a||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
+const box=(h,b,o)=>`<details${o?' open':''}><summary>${h}</summary>${b}</details>`;
+const link=(u,n)=>`<a class="btn" target="_blank" rel="noopener" href="${u}">${n}</a>`;
+function words(){const t=T[lang];document.documentElement.lang=lang;$('#lang').textContent=lang==='en'?'हिन्दी':'English';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t])}
+function show(){
+ const t=T[lang],o=$('#out');if(!last){o.innerHTML='';return}
+ const {q,d}=last;
+ if(d.ideas){o.innerHTML=d.ideas.map((i,n)=>`<section><h2>${esc(i.place)}</h2><p>${esc(i.why)}</p><p><b>${money(i.total)}</b></p><button data-i="${n}">${t.plan}</button></section>`).join('')+`<p class="mut">${t.note}</p>`;return}
+ const c=d.costs||{},parts=[['tr',c.travel],['stay',c.stay],['food',c.food],['local',c.local],['tickets',c.tickets]];
+ const total=parts.reduce((s,p)=>s+(Number(p[1])||0),0),over=total-q.budget,e=encodeURIComponent;
+ const share=`SafarEasy: ${d.title}\n${t.per}: ${money(total)}\n`+(d.days||[]).map((x,i)=>`${i+1}. ${x.title}: ${x.plan}`).join('\n');
+ o.innerHTML=`<section class="stone"><h2>${esc(d.title)}</h2>${t.per}<b>${money(total)}</b><p>${over>0?'⚠️ '+t.over+' '+money(over):'✅ '+t.ok}</p><p class="mut">${parts.map(p=>t[p[0]]+' '+money(p[1])).join(', ')}</p></section>`
+ +box(t.travel,(d.travel||[]).map(x=>`<p><b>${esc(x.mode)}</b>: ${money(x.fare)}, ${esc(x.hours)} ${t.hr}<br><span class="mut">${esc(x.tip)}</span></p>`).join('')+`<div class="links">${link(`https://www.google.com/maps/dir/?api=1&origin=${e(q.from)}&destination=${e(q.to)}&travelmode=transit`,t.map)}${link('https://www.irctc.co.in/',t.train)}${link('https://www.redbus.in/',t.bus)}${link('https://www.google.com/travel/search?q='+e('hotels in '+q.to),t.hotel)}</div>`,1)
+ +box(t.days_h,(d.days||[]).map((x,i)=>`<p><b>${i+1}. ${esc(x.title)}</b><br>${esc(x.plan)}</p>`).join(''))
+ +box(t.steps,list(d.steps))+box(t.save,list(d.save),over>0)+box(t.safety,list(d.safety))
+ +`<p class="mut">${t.note}</p><div class="links">${link('https://wa.me/?text='+e(share),t.share)}</div>`;
+}
+async function run(){
+ const q=Object.fromEntries(new FormData(f));q.lang=lang;q.budget=Number(q.budget);
+ $('#go').disabled=true;$('#msg').textContent=T[lang].wait;
+ try{const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q)});
+  if(!r.ok)throw r.status;last={q,d:await r.json()};put('last',JSON.stringify(last));$('#msg').textContent='';show();$('#out').scrollIntoView()}
+ catch(x){$('#msg').textContent=T[lang][x===429?'limit':'err']}
+ $('#go').disabled=false;
+}
+f.onsubmit=e=>{e.preventDefault();run()};
+$('#out').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){f.to.value=last.d.ideas[i].place;run()}};
+$('#lang').onclick=()=>{lang=lang==='en'?'hi':'en';put('lang',lang);words();show()};
+words();show();
+</script>
+</body>
+</html>
